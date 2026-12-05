@@ -267,13 +267,13 @@ const load=(input,append)=>$(input).onchange=async e=>{const files=[...e.target.
 load('open',false);load('imp',true);
 async function save(data,name,quiet){const C=window.Capacitor;
  if(C&&C.isNativePlatform()){let s='';for(let i=0;i<data.length;i+=32768)s+=String.fromCharCode(...data.subarray(i,i+32768));
-  await C.Plugins.Filesystem.writeFile({path:'COL/'+name,data:btoa(s),directory:'DOCUMENTS',recursive:true});if(!quiet)alert('Tersimpan di Documents/COL/'+name)}
+  await C.Plugins.Filesystem.writeFile({path:'ABdul ID/Col Editor/'+name,data:btoa(s),directory:'DOCUMENTS',recursive:true});if(!quiet)alert('Tersimpan di Documents/ABdul ID/Col Editor/'+name)}
  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click()}}
 const fail=e=>alert('Gagal menyimpan: '+e.message);
 act('save',()=>save(writeCol(models),file).catch(fail));
 const fname=m=>(m.name.replace(/[^\w-]/g,'_')||'model')+'.col';
 act('exp',()=>{const T=targets();save(writeCol(T||[M()]),T?'gabungan.col':fname(M())).catch(fail)});
-act('bsep',async()=>{const T=checked(),used=new Set();try{for(const m of T){let n=fname(m),k=2;while(used.has(n))n=fname(m).replace('.col','_'+k++ +'.col');used.add(n);await save(writeCol([m]),n,true)}alert(T.length+' file diekspor'+(window.Capacitor?' ke Documents/COL':''))}catch(e){fail(e)}});
+act('bsep',async()=>{const T=checked(),used=new Set();try{for(const m of T){let n=fname(m),k=2;while(used.has(n))n=fname(m).replace('.col','_'+k++ +'.col');used.add(n);await save(writeCol([m]),n,true)}alert(T.length+' file diekspor'+(window.Capacitor?' ke Documents/ABdul ID/Col Editor':''))}catch(e){fail(e)}});
 act('undo',()=>{const x=hist.pop();if(x){models=x.models;cur=x.cur;sel.clear();hidden.clear();multi.clear();center=null;list()}},false);
 act('mnew',()=>{snap();models.push(emptyModel('model_baru'));choose(models.length-1)},false);
 act('mdup',()=>{snap();const c=structuredClone(M());c.name=c.name.slice(0,19)+'_2';models.push(c);choose(models.length-1)});
