@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>COL Editor SA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#14161a;color:#e8e8e8;font:14px sans-serif;display:flex;flex-direction:column;height:100dvh}
+.r{display:flex;gap:6px;padding:5px 8px;flex-wrap:wrap;align-items:center}
+button,select,input,.f{background:#2a2e36;color:#eee;border:1px solid #444b57;border-radius:6px;padding:8px;font-size:14px}
+select{flex:1;min-width:0}input[type=number]{width:70px}input[type=text]{width:150px}
+#v{flex:1;min-height:180px;width:100%;touch-action:none;background:#0c0d10}
+#p{max-height:46%;overflow:auto}#info{font-size:12px;color:#9ab}
+</style></head><body>
+<div class="r"><label class="f">Buka<input id="open" type="file" hidden></label>
+<label class="f">Impor model<input id="imp" type="file" hidden></label>
+<button id="save">Simpan</button><button id="undo">Undo</button></div>
+<div class="r"><select id="models"></select><button id="mnew">+Model</button><button id="mdup">Duplikat</button><button id="mdel">Hapus model</button></div>
+<canvas id="v"></canvas>
+<div id="p">
+<div class="r" id="info">Buka file .col. Geser = putar, cubit = zoom, ketuk = pilih.</div>
+<div class="r"><button id="all">Pilih semua</button><button id="same">Pilih surface sama</button><button id="none">Batal pilih</button><button id="del">Hapus terpilih</button></div>
+<div class="r"><select id="mat"></select><button id="amat">Terapkan surface</button></div>
+<div class="r">Siang <input id="day" type="number" min="0" max="15" value="15"> Malam <input id="night" type="number" min="0" max="15" value="4"><button id="alight">Terapkan brightness</button></div>
+<div class="r">Tambah di tengah, ukuran <input id="size" type="number" value="2" step="0.5"><button id="abox">+Box</button><button id="asph">+Sphere</button><button id="apln">+Lantai</button></div>
+<div class="r">X<input id="x" type="number" value="0" step="0.5">Y<input id="y" type="number" value="0" step="0.5">Z<input id="z" type="number" value="0" step="0.5"><button id="move">Geser box/sphere terpilih</button></div>
+<div class="r">Nama<input id="name" type="text" maxlength="21">ID<input id="mid" type="number"><button id="ren">Ubah</button></div>
+</div>
+<script id="core">
+const dec=b=>{let s='';for(const c of b){if(!c)break;s+=String.fromCharCode(c)}return s};
+function parseModel(u){
+ const d=new DataView(u.buffer,u.byteOffset,u.byteLength),cc=dec(u.subarray(0,4));
+ const ver={COLL:1,COL2:2,COL3:3}[cc];let p=32;
+ const f=o=>d.getFloat32(o,true),U=o=>d.getUint32(o,true),H=o=>d.getUint16(o,true),I=o=>d.getInt16(o,true);
+ const v3=o=>[f(o),f(o+4),f(o+8)],sf=o=>({s:Array.from(u.subarray(o,o+4)),off:o});
+ const m={ver,name:dec(u.subarray(8,30)),id:H(30),spheres:[],boxes:[],verts:[],faces:[],raw:u.slice(),dirty:false,flags:0,lines:0,shV:new Uint8Array(0),shF:new Uint8Array(0),shN:0};
+ m.bounds=ver==1?{r:f(p),c:v3(p+4),min:v3(p+16),max:v3(p+28)}:{min:v3(p),max:v3(p+12),c:v3(p+24),r:f(p+36)};p=72;
+ if(ver==1){
+  let n=U(p);p+=4;for(;n--;p+=20)m.spheres.push({r:f(p),c:v3(p+4),...sf(p+16)});
+  m.lines=U(p);p+=4;if(m.lines)throw Error('COL1 dengan data garis belum didukung');
+  n=U(p);p+=4;for(;n--;p+=28)m.boxes.push({min:v3(p),max:v3(p+12),...sf(p+24)});
+  n=U(p);p+=4;for(;n--;p+=12)m.verts.push(v3(p));
+  n=U(p);p+=4;for(;n--;p+=16)m.faces.push({v:[U(p),U(p+4),U(p+8)],...sf(p+12)});
+ }else{
+  const ns=H(72),nb=H(74),nf=H(76);m.lines=u[78];m.flags=U(80);
+  const os=U(84)+4,ob=U(88)+4,ov=U(96)+4,of=U(100)+4;
+  for(let i=0;i<ns;i++){const o=os+i*20;m.spheres.push({c:v3(o),r:f(o+12),...sf(o+16)})}
+  for(let i=0;i<nb;i++){const o=ob+i*28;m.boxes.push({min:v3(o),max:v3(o+12),...sf(o+24)})}
+  let nv=0;for(let i=0;i<nf;i++){const o=of+i*8,v=[H(o),H(o+2),H(o+4)];nv=Math.max(nv,...v.map(x=>x+1));m.faces.push({v,s:[u[o+6],0,0,u[o+7]],off:o+6})}
+  for(let i=0;i<nv;i++){const o=ov+i*6;m.verts.push([I(o)/128,I(o+2)/128,I(o+4)/128])}
+  if(ver==3&&(m.flags&16)){m.shN=U(108);const a=U(112)+4,b=U(116)+4;let k=0;for(let i=0;i<m.shN;i++)for(let j=0;j<3;j++)k=Math.max(k,H(b+i*8+j*2)+1);m.shV=u.slice(a,a+k*6);m.shF=u.slice(b,b+m.shN*8)}
+ }
+ return m;
+}
+function parseCol(buf){
+ const u=new Uint8Array(buf),out=[];let p=0;
+ while(p+72<=u.length&&['COLL','COL2','COL3'].includes(dec(u.subarray(p,p+4)))){
+  const n=new DataView(u.buffer,u.byteOffset+p+4,4).getUint32(0,true)+8;
+  if(p+n>u.length)throw Error('File terpotong');
+  out.push(parseModel(u.slice(p,p+n)));p+=n;
+ }
+ if(!out.length)throw Error('Bukan file COL yang dikenali');
+ return out;
+}
+function writeName(u,m){u.fill(0,8,30);for(let i=0;i<Math.min(21,m.name.length);i++)u[8+i]=m.name.charCodeAt(i)&255;new DataView(u.buffer,u.byteOffset).setUint16(30,m.id,true)}
+function writeModel(m){
+ if(!m.dirty){const u=m.raw.slice();writeName(u,m);
+  for(const o of [...m.spheres,...m.boxes])u.set(o.s,o.off);
+  for(const o of m.faces){if(m.ver==1)u.set(o.s,o.off);else{u[o.off]=o.s[0];u[o.off+1]=o.s[3]}}
+  return u}
+ const b=[];const put=(n,fn)=>{const a=new Uint8Array(n);fn(new DataView(a.buffer));b.push(...a)};
+ const f=(...x)=>put(x.length*4,d=>x.forEach((v,i)=>d.setFloat32(i*4,v,true)));
+ const U=v=>put(4,d=>d.setUint32(0,v,true)),H=v=>put(2,d=>d.setUint16(0,v,true));
+ const raw=a=>{for(const x of a)b.push(x)};
+ b.push(...[...['','COLL','COL2','COL3'][m.ver]].map(c=>c.charCodeAt(0)));U(0);raw(new Uint8Array(24));
+ const B=m.bounds;if(m.ver==1)f(B.r,...B.c,...B.min,...B.max);else f(...B.min,...B.max,...B.c,B.r);
+ if(m.ver==1){
+  U(m.spheres.length);for(const s of m.spheres){f(s.r,...s.c);raw(s.s)}
+  U(0);U(m.boxes.length);for(const s of m.boxes){f(...s.min,...s.max);raw(s.s)}
+  U(m.verts.length);for(const v of m.verts)f(...v);
+  U(m.faces.length);for(const t of m.faces){t.v.forEach(U);raw(t.s)}
+ }else{
+  if(m.verts.length>65535||m.faces.length>65535)throw Error('Mesh terlalu besar');
+  const head=m.ver==3?120:108;while(b.length<head)b.push(0);
+  const off=[];const sec=n=>n?b.length-4:0;const pad=()=>{while(b.length%4)b.push(0)};
+  off[0]=sec(m.spheres.length);for(const s of m.spheres){f(...s.c,s.r);raw(s.s)}
+  off[1]=sec(m.boxes.length);for(const s of m.boxes){f(...s.min,...s.max);raw(s.s)}
+  off[3]=sec(m.faces.length);if(m.faces.length){for(const v of m.verts)for(const x of v){const n=Math.round(x*128);if(n<-32768||n>32767)throw Error('Koordinat mesh melebihi ±255');put(2,d=>d.setInt16(0,n,true))}pad()}
+  off[4]=sec(m.faces.length);for(const t of m.faces){t.v.forEach(H);b.push(t.s[0],t.s[3])}pad();
+  let sv=0,sfo=0;if(m.ver==3&&m.shN){sv=b.length-4;raw(m.shV);pad();sfo=b.length-4;raw(m.shF);pad()}
+  const d=new DataView(new ArrayBuffer(head-72));
+  d.setUint16(0,m.spheres.length,true);d.setUint16(2,m.boxes.length,true);d.setUint16(4,m.faces.length,true);
+  let fl=m.flags&~(2|8|16);if(m.spheres.length||m.boxes.length||m.faces.length)fl|=2;if(sv)fl|=16;
+  d.setUint32(8,fl,true);[off[0],off[1],0,off[3],off[4],0].forEach((v,i)=>d.setUint32(12+i*4,v,true));
+  if(m.ver==3)[sv?m.shN:0,sv,sfo].forEach((v,i)=>d.setUint32(36+i*4,v,true));
+  new Uint8Array(d.buffer).forEach((x,i)=>b[72+i]=x);
+ }
+ const u=Uint8Array.from(b);new DataView(u.buffer).setUint32(4,u.length-8,true);writeName(u,m);return u;
+}
+const writeCol=ms=>{const a=ms.map(writeModel),u=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let p=0;for(const x of a){u.set(x,p);p+=x.length}return u};
+function emptyModel(name){return{ver:3,name,id:0,bounds:{min:[0,0,0],max:[0,0,0],c:[0,0,0],r:0},spheres:[],boxes:[],verts:[],faces:[],dirty:true,flags:0,lines:0,shV:new Uint8Array(0),shF:new Uint8Array(0),shN:0}}
+function grow(m,lo,hi){const B=m.bounds,empty=!(m.spheres.length||m.boxes.length||m.faces.length);
+ for(let i=0;i<3;i++){B.min[i]=empty?lo[i]:Math.min(B.min[i],lo[i]);B.max[i]=empty?hi[i]:Math.max(B.max[i],hi[i])}
+ const c=B.min.map((v,i)=>(v+B.max[i])/2),r=Math.hypot(...B.max.map((v,i)=>v-c[i]));
+ B.r=empty?r:Math.max(r,B.r+Math.hypot(...c.map((v,i)=>v-B.c[i])));B.c=c}
+</script>
+<script>
+const G={Default:'0 Default,1 Tarmac,2 Tarmac rusak,3 Tarmac sangat rusak',Beton:'4 Pavement,5 Pavement rusak,7 Concrete rusak,8 Painted ground,34 Concrete beach,89 Concrete',Kerikil:'6 Gravel,85 Roadside,101 Rubble',Rumput:'9 Short lush,10 Medium lush,11 Long lush,12 Short dry,13 Medium dry,14 Long dry,15 Golf rough,16 Golf smooth,20 Meadow,160 Park grass',Tanah:'19 Flower bed,21 Waste ground,22 Woodland ground,24 Mud wet,25 Mud dry,26 Dirt,27 Dirt track',Pasir:'28 Sand deep,29 Sand medium,30 Sand compact,33 Sand beach,74 Sand',Kaca:'45 Glass,46 Window besar,47 Window kecil,175 Unbreakable glass',Kayu:'42 Crates,43 Solid,44 Thin,70 Bench,72 Floorboard,73 Stairs,172 Picket fence',Besi:'50 Garage door,51 Thick plate,52 Scaffold pole,53 Lamp post,54 Metal gate,55 Chain fence,56 Girder,58 Container,63 Car,162 Stairs,164 Floor,167 Thin sheet,168 Barrel',Batu:'18 Steep cliff,35 Rock dry,36 Rock wet,37 Rock cliff,109 Mountain',Lain:'23 Vegetation,41 Hedge,38 Water riverbed,39 Water shallow,61 Cardboard,67 Rubber,68 Plastic,71 Carpet,178 Rail track'};
+const COL={Default:200,Beton:210,Kerikil:30,Rumput:110,Tanah:25,Pasir:48,Kaca:190,Kayu:18,Besi:240,Batu:280,Lain:330};
+const $=i=>document.getElementById(i),hue={};
+for(const [g,l] of Object.entries(G)){const og=document.createElement('optgroup');og.label=g;for(const e of l.split(',')){const i=parseInt(e);og.append(new Option(e,i));hue[i]=COL[g]}$('mat').append(og)}
+{const og=document.createElement('optgroup');og.label='Semua ID';for(let i=0;i<=178;i++)og.append(new Option('ID '+i,i));$('mat').append(og)}
+let models=[],cur=0,sel=new Set(),hist=[],file='baru.col',rx=1,ry=.7,zoom=1,drawn=[];
+const M=()=>models[cur],cv=$('v'),cx=cv.getContext('2d');
+const items=m=>[...m.faces,...m.boxes,...m.spheres];
+function snap(){hist.push({models:structuredClone(models),cur});if(hist.length>15)hist.shift()}
+function list(){$('models').replaceChildren(...models.map((m,i)=>new Option(`${i+1}. ${m.name} (COL${m.ver})`,i)));$('models').value=cur;const m=M();$('name').value=m?m.name:'';$('mid').value=m?m.id:0;draw()}
+function draw(){
+ const w=cv.width=cv.clientWidth,h=cv.height=cv.clientHeight,m=M();drawn=[];if(!m)return;
+ const B=m.bounds,k=zoom*Math.min(w,h)/(2*Math.max(B.r,1));
+ const pr=v=>{const x=v[0]-B.c[0],y=v[1]-B.c[1],z=v[2]-B.c[2],a=x*Math.cos(ry)-y*Math.sin(ry),b=x*Math.sin(ry)+y*Math.cos(ry),c=b*Math.sin(rx)+z*Math.cos(rx),d=b*Math.cos(rx)-z*Math.sin(rx);return[w/2+a*k,h/2-c*k,d]};
+ const add=(o,pts)=>drawn.push({o,pts,z:pts.reduce((s,p)=>s+p[2],0)/pts.length});
+ for(const t of m.faces)add(t,t.v.map(i=>pr(m.verts[i])));
+ for(const b of m.boxes){const c=[0,1,2,3,4,5,6,7].map(n=>pr([0,1,2].map(i=>(n>>i&1?b.max:b.min)[i])));for(const q of [[0,1,3,2],[4,5,7,6],[0,1,5,4],[2,3,7,6],[0,2,6,4],[1,3,7,5]])add(b,q.map(i=>c[i]))}
+ for(const s of m.spheres){const c=pr(s.c);add(s,Array.from({length:14},(_,i)=>[c[0]+Math.cos(i/14*6.283)*s.r*k,c[1]+Math.sin(i/14*6.283)*s.r*k,c[2]]))}
+ drawn.sort((a,b)=>b.z-a.z);
+ for(const q of drawn){cx.beginPath();q.pts.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();
+  const on=sel.has(q.o),l=20+(q.o.s[3]&15)*2.5;cx.fillStyle=on?'#ff3b30':`hsl(${hue[q.o.s[0]]??200} 50% ${l}%)`;cx.globalAlpha=q.o.v?1:.65;cx.fill();cx.globalAlpha=1;cx.strokeStyle=on?'#fff':'#0008';cx.stroke()}
+ const o=[...sel].pop();
+ $('info').textContent=`Face ${m.faces.length} | Box ${m.boxes.length} | Sphere ${m.spheres.length} | Terpilih ${sel.size}`+(o?` | surface ${o.s[0]}, siang ${o.s[3]&15}, malam ${o.s[3]>>4}`:'');
+}
+function pick(x,y){for(let i=drawn.length-1;i>=0;i--){const p=drawn[i].pts;let c=false;for(let a=0,b=p.length-1;a<p.length;b=a++)if((p[a][1]>y)!=(p[b][1]>y)&&x<(p[b][0]-p[a][0])*(y-p[a][1])/(p[b][1]-p[a][1])+p[a][0])c=!c;if(c)return drawn[i].o}}
+const pt=new Map();let moved=0;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);if(!pt.size)moved=0;pt.set(e.pointerId,[e.clientX,e.clientY])};
+cv.onpointermove=e=>{const o=pt.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];
+ if(pt.size==2){const q=[...pt].find(a=>a[0]!=e.pointerId)[1];zoom*=Math.hypot(e.clientX-q[0],e.clientY-q[1])/Math.max(1,Math.hypot(o[0]-q[0],o[1]-q[1]));moved=99}else{ry+=dx*.01;rx+=dy*.01;moved+=Math.abs(dx)+Math.abs(dy)}
+ pt.set(e.pointerId,[e.clientX,e.clientY]);draw()};
+cv.onpointerup=e=>{pt.delete(e.pointerId);if(moved<8&&!pt.size){const r=cv.getBoundingClientRect(),o=pick(e.clientX-r.left,e.clientY-r.top);if(o){sel.has(o)?sel.delete(o):sel.add(o);draw()}}};
+cv.onpointercancel=e=>pt.delete(e.pointerId);
+cv.onwheel=e=>{zoom*=e.deltaY<0?1.1:.9;draw()};
+const act=(id,fn,need=true)=>$(id).onclick=()=>{try{if(need&&!M())throw Error('Buka file atau buat model dulu');fn()}catch(e){alert(e.message)}};
+const canEdit=()=>{if(M().lines||(M().flags&1))throw Error('Model ini punya data garis/cone (biasanya kendaraan). Hanya surface dan brightness yang bisa diubah.')};
+const need=()=>{if(!sel.size)throw Error('Pilih dulu face/box/sphere')};
+const load=(input,append)=>$(input).onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const a=parseCol(await f.arrayBuffer());if(append){snap();cur=models.length;models.push(...a)}else{models=a;cur=0;hist=[];file=f.name}sel.clear();zoom=1;list()}catch(x){alert(x.message)}e.target.value=''};
+load('open',false);load('imp',true);
+$('models').onchange=e=>{cur=+e.target.value;sel.clear();zoom=1;list()};
+async function save(){const data=writeCol(models),C=window.Capacitor;
+ if(C&&C.isNativePlatform()){let s='';for(let i=0;i<data.length;i+=32768)s+=String.fromCharCode(...data.subarray(i,i+32768));
+  await C.Plugins.Filesystem.writeFile({path:'COL/'+file,data:btoa(s),directory:'DOCUMENTS',recursive:true});alert('Tersimpan di Documents/COL/'+file)}
+ else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=file;a.click()}}
+act('save',()=>save().catch(e=>alert('Gagal menyimpan: '+e.message)));
+act('undo',()=>{const h=hist.pop();if(h){models=h.models;cur=h.cur;sel.clear();list()}},false);
+act('mnew',()=>{snap();models.push(emptyModel('model_baru'));cur=models.length-1;sel.clear();list()},false);
+act('mdup',()=>{snap();const c=structuredClone(M());c.name=(c.name.slice(0,18)+'_2');models.push(c);cur=models.length-1;sel.clear();list()});
+act('mdel',()=>{if(!confirm('Hapus model '+M().name+'?'))return;snap();models.splice(cur,1);cur=Math.max(0,cur-1);sel.clear();list();if(!M())cx.clearRect(0,0,cv.width,cv.height)});
+act('all',()=>{sel=new Set(items(M()));draw()});
+act('none',()=>{sel.clear();draw()});
+act('same',()=>{need();const s=new Set([...sel].map(o=>o.s[0]));sel=new Set(items(M()).filter(o=>s.has(o.s[0])));draw()});
+function edit(fn){need();const idx=items(M()).map((o,i)=>sel.has(o)?i:-1).filter(i=>i>=0);snap();idx.forEach(i=>fn(items(M())[i]));draw()}
+act('amat',()=>edit(o=>o.s[0]=+$('mat').value));
+act('alight',()=>{const c=v=>Math.max(0,Math.min(15,Math.round(+v)||0));edit(o=>o.s[3]=c($('day').value)|c($('night').value)<<4)});
+act('del',()=>{need();canEdit();snap();const m=M(),keep=o=>!sel.has(o);m.faces=m.faces.filter(keep);m.boxes=m.boxes.filter(keep);m.spheres=m.spheres.filter(keep);if(!m.faces.length)m.verts=[];m.dirty=true;sel.clear();draw()});
+function adder(kind){canEdit();const m=M(),s=+$('size').value/2;if(!(s>0))throw Error('Ukuran harus lebih dari 0');
+ const c=['x','y','z'].map(i=>+$(i).value||0),lo=c.map(v=>v-s),hi=c.map(v=>v+s),surf=[+$('mat').value,0,0,(+$('day').value&15)|(+$('night').value&15)<<4];
+ if(kind=='pln'){lo[2]=hi[2]=c[2];if([...lo,...hi].some(v=>Math.abs(v)>255))throw Error('Koordinat mesh maksimal ±255')}
+ snap();const n=M();grow(n,lo,hi);let o;
+ if(kind=='box')n.boxes.push(o={min:lo,max:hi,s:surf});
+ else if(kind=='sph')n.spheres.push(o={c,r:s,s:surf});
+ else{const i=n.verts.length;n.verts.push([lo[0],lo[1],c[2]],[hi[0],lo[1],c[2]],[hi[0],hi[1],c[2]],[lo[0],hi[1],c[2]]);n.faces.push(o={v:[i,i+2,i+1],s:surf.slice()},{v:[i,i+3,i+2],s:surf.slice()});o=null}
+ n.dirty=true;sel.clear();if(o)sel.add(o);draw()}
+act('abox',()=>adder('box'));act('asph',()=>adder('sph'));act('apln',()=>adder('pln'));
+act('move',()=>{need();canEdit();if([...sel].some(o=>o.v))throw Error('Hanya untuk box/sphere');const c=['x','y','z'].map(i=>+$(i).value||0);
+ edit(o=>{if(o.r!==undefined){grow(M(),c.map(v=>v-o.r),c.map(v=>v+o.r));o.c=c.slice()}else{const h=o.max.map((v,i)=>(v-o.min[i])/2);o.min=c.map((v,i)=>v-h[i]);o.max=c.map((v,i)=>v+h[i]);grow(M(),o.min,o.max)}});M().dirty=true});
+act('ren',()=>{snap();M().name=$('name').value;M().id=(+$('mid').value)&65535;list()});
+window.onresize=draw;
+</script></body></html>
