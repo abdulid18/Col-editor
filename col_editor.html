@@ -17,7 +17,7 @@ main{flex:1;min-height:0;display:grid;grid-template:"view" 1fr "side" 48% / 100%
 #tools{position:absolute;left:6px;top:6px;right:6px;display:flex;gap:5px;flex-wrap:wrap;pointer-events:none}
 #tools button{pointer-events:auto;padding:6px 8px;opacity:.9}
 aside{grid-area:side;display:flex;flex-direction:column;min-height:0;overflow-y:auto;gap:6px;padding:6px 8px}
-#find{width:100%}
+#find{width:100%}input[type=range]{width:100%;padding:0}#swatch{height:22px;flex:0 0 22px;border:1px solid #4a5261}#surfinfo,#lnow,#banner{background:#10131a;padding:7px 8px;border-left:3px solid #6aa8ee;line-height:1.5}#banner{border-color:#e0a030}aside>*,.pane>*{flex-shrink:0}
 #list{flex:0 0 118px;overflow-y:auto;background:#0f1217;border:1px solid #4a5261}
 #list div{padding:7px 8px;display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #222833}
 #list div.on{background:#2f6fb5}#list small{color:#b5c4d6;white-space:nowrap}
@@ -28,8 +28,8 @@ footer{padding:5px 10px;font-size:11px;background:#10131a;color:#9ab}
 @media(orientation:landscape){main{grid-template:"side view" 100% / 310px 1fr}header{padding:7px 12px}}
 </style></head><body>
 <header><span>COL Editor</span><span id="file">belum ada file</span></header>
-<nav><label class="f">Buka<input id="open" type="file" hidden></label>
-<label class="f">Add<input id="imp" type="file" hidden></label>
+<nav><label class="f">Buka<input id="open" multiple type="file" accept=".col,.dff,.obj,*/*" hidden></label>
+<label class="f">Add<input id="imp" multiple type="file" hidden></label>
 <button id="save">Simpan</button><button id="exp">Ekspor model</button><button id="undo">Undo</button></nav>
 <main>
 <div id="stage"><canvas id="v"></canvas><div id="tools">
@@ -37,15 +37,34 @@ footer{padding:5px 10px;font-size:11px;background:#10131a;color:#9ab}
 <button id="edge" class="on">Garis</button><button id="focus">Fokus</button><button id="reset">Reset</button></div></div>
 <aside>
 <input id="find" type="search" placeholder="Cari model...">
+<div class="r"><button id="multi">Pilih banyak</button><button id="mall" data-m>Semua model</button><button id="mclr" data-m>Kosongkan</button></div>
 <div id="list"></div>
-<div class="tabs"><button data-t="face" class="on">Face</button><button data-t="sphere">Sphere</button><button data-t="box">Box</button><button data-t="model">Model</button></div>
+<div class="r" data-m><button id="bdel">Hapus model dicentang</button><button id="bsep">Ekspor terpisah</button></div>
+<div id="banner" data-m></div>
+<div class="tabs"><button data-t="face" class="on">Face</button><button data-t="sphere">Sphere</button><button data-t="box">Box</button><button data-t="light">Lighting</button><button data-t="model">Model</button></div>
 <div class="pane" id="selpane">
 <div class="r"><button id="all">Semua</button><button id="none">Batal</button><button id="inv">Balik</button><button id="same">Surface sama</button></div>
 <div class="r"><button id="hide">Sembunyikan</button><button id="unhide">Tampilkan semua</button><button id="del">Hapus</button></div>
+<div id="surfinfo">Surface: belum ada yang dipilih</div>
 <div class="r"><select id="mat"></select><button id="amat">Terapkan</button></div>
-<div class="r">Siang <input id="day" type="number" min="0" max="15" value="15"> Malam <input id="night" type="number" min="0" max="15" value="4"><button id="alight">Terapkan</button></div>
+<div class="r">Ganti dari <select id="from"></select><button id="swap">ke surface di atas</button></div>
 <div class="r">Ukuran <input id="size" type="number" value="2" step="0.5"><button id="apln" data-for="face">+Lantai</button><button id="asph" data-for="sphere">+Sphere</button><button id="abox" data-for="box">+Box</button></div>
 <div class="r">X<input id="x" type="number" value="0" step="0.5">Y<input id="y" type="number" value="0" step="0.5">Z<input id="z" type="number" value="0" step="0.5"><button id="move" data-for="sphere box">Geser</button></div>
+</div>
+<div class="pane" id="lightpane" hidden>
+<b>Surface Lighting Generator</b>
+<div class="r"><button id="lall">Pilih semua</button><button id="lnone">Batal pilih</button></div>
+<div id="lnow"></div>
+<div class="r">Untuk <select id="ltarget"><option value="day">Siang</option><option value="night">Malam</option><option value="both">Siang dan malam</option></select></div>
+<label>Light Intensity: <output id="oint"></output><input id="int" type="range" min="0" max="100" step="0.1" value="100"></label>
+<label><input id="dir" type="checkbox"> Use Directional Light Source</label>
+<label>Azimuth: <output id="oaz"></output><input id="az" type="range" min="0" max="360" value="0"></label>
+<label>Altitude: <output id="oal"></output><input id="al" type="range" min="0" max="90" value="45"></label>
+<label>Ambient Light: <output id="oamb"></output><input id="amb" type="range" min="0" max="100" step="0.1" value="50"></label>
+<div id="swatch"></div>
+<div class="r"><button id="ldef">Default</button><button id="gen">OK (terapkan)</button></div>
+<b>Atur manual (0-15)</b>
+<div class="r">Siang <input id="day" type="number" min="0" max="15" value="15"> Malam <input id="night" type="number" min="0" max="15" value="4"><button id="alight">Terapkan</button></div>
 </div>
 <div class="pane" id="modpane" hidden>
 <div class="r">Nama <input id="name" type="text" maxlength="21"></div>
@@ -131,27 +150,76 @@ function grow(m,lo,hi){const B=m.bounds,empty=!(m.spheres.length||m.boxes.length
  for(let i=0;i<3;i++){B.min[i]=empty?lo[i]:Math.min(B.min[i],lo[i]);B.max[i]=empty?hi[i]:Math.max(B.max[i],hi[i])}
  const c=B.min.map((v,i)=>(v+B.max[i])/2),r=Math.hypot(...B.max.map((v,i)=>v-c[i]));
  B.r=empty?r:Math.max(r,B.r+Math.hypot(...c.map((v,i)=>v-B.c[i])));B.c=c}
+
+function parseDff(buf){
+ const d=new DataView(buf),u=new Uint8Array(buf);
+ const kids=(a,b)=>{const r=[];for(let p=a;p+12<=b;){const t=d.getUint32(p,true),n=d.getUint32(p+4,true);if(p+12+n>b)break;r.push({t,a:p+12,b:p+12+n,v:d.getUint32(p+8,true)});p+=12+n}return r};
+ const find=(c,t)=>kids(c.a,c.b).find(x=>x.t==t);
+ const clump=kids(0,buf.byteLength).find(x=>x.t==16);if(!clump)throw Error('Bukan file DFF yang dikenali');
+ const f=o=>d.getFloat32(o,true),U=o=>d.getUint32(o,true),H=o=>d.getUint16(o,true);
+ const frames=[],fl=find(clump,14);
+ if(fl){const s=find(fl,1),n=U(s.a);for(let i=0;i<n;i++){const o=s.a+4+i*56;frames.push({m:Array.from({length:12},(_,j)=>f(o+j*4)),par:d.getInt32(o+48,true),name:''})}
+  kids(fl.a,fl.b).filter(x=>x.t==3).forEach((e,i)=>{const nm=find(e,0x253F2FE);if(nm&&frames[i])frames[i].name=dec(u.subarray(nm.a,nm.b)).toLowerCase()})}
+ const gl=find(clump,26);if(!gl)throw Error('DFF tidak berisi geometri');
+ const geos=kids(gl.a,gl.b).filter(x=>x.t==15).map(g=>{const s=find(g,1);let p=s.a;const fg=U(p),nt=U(p+4),nv=U(p+8);p+=16;
+  if(fg&0x01000000)throw Error('Geometri DFF format native belum didukung');
+  if(s.v!==0&&dffVersion(s.v)<0x34000)p+=12;
+  if(fg&8)p+=nv*4;let uv=(fg>>16)&255;if(!uv)uv=fg&128?2:fg&4?1:0;p+=uv*nv*8;
+  const tris=[];for(let i=0;i<nt;i++,p+=8)tris.push([H(p+2),H(p),H(p+6)]);
+  p+=16;const has=U(p);p+=8;if(!has)throw Error('Geometri DFF tanpa posisi vertex');
+  const verts=[];for(let i=0;i<nv;i++,p+=12)verts.push([f(p),f(p+4),f(p+8)]);return{tris,verts}});
+ let at=kids(clump.a,clump.b).filter(x=>x.t==20).map(a=>{const s=find(a,1);return{fr:U(s.a),g:U(s.a+4)}});
+ if(!at.length)at=geos.map((_,g)=>({fr:-1,g}));
+ const good=at.filter(a=>!/_dam$|_vlo$/.test(frames[a.fr]?.name||''));
+ const verts=[],tris=[];
+ for(const a of good){const g=geos[a.g];if(!g)continue;const base=verts.length;
+  for(let v of g.verts){if(good.length>1)for(let i=a.fr,n=0;i>=0&&frames[i]&&n<64;i=frames[i].par,n++){const m=frames[i].m;v=[0,1,2].map(k=>v[0]*m[k]+v[1]*m[3+k]+v[2]*m[6+k]+m[9+k])}verts.push(v)}
+  for(const t of g.tris)tris.push([base+t[0],base+t[2],base+t[1]])}
+ return{verts,tris};
+}
+function dffVersion(v){return v&0xffff0000?(((v>>>14)&0x3ff00)+0x30000)|((v>>>16)&0x3f):v<<8}
+function parseObj(text,yup){
+ const verts=[],tris=[];
+ for(const line of text.split(/\r?\n/)){const p=line.trim().split(/\s+/);
+  if(p[0]=='v'){const v=p.slice(1,4).map(Number);if(v.length<3||v.some(x=>!isFinite(x)))throw Error('Vertex OBJ tidak valid');verts.push(yup?[v[0],-v[2],v[1]]:v)}
+  else if(p[0]=='f'){const i=p.slice(1).map(s=>{const n=parseInt(s);return n<0?verts.length+n:n-1});if(i.some(x=>!(x>=0&&x<verts.length)))throw Error('Face OBJ tidak valid');for(let k=1;k+1<i.length;k++)tris.push([i[0],i[k+1],i[k]])}}
+ return{verts,tris};
+}
+function meshModel(name,mesh,surf){
+ const m=emptyModel(name.slice(0,21)),map=new Map(),idx=mesh.verts.map(v=>{if(v.some(x=>!isFinite(x)||Math.abs(x)>255.99))throw Error('Ukuran model melebihi batas COL (±255)');const q=v.map(x=>Math.round(x*128)/128),k=q.join();if(!map.has(k)){map.set(k,m.verts.length);m.verts.push(q)}return map.get(k)});
+ for(const t of mesh.tris){const v=t.map(i=>idx[i]);if(v.some(x=>x===undefined))throw Error('Indeks face di luar batas');if(new Set(v).size==3)m.faces.push({v,s:surf.slice()})}
+ if(!m.faces.length)throw Error('Tidak ada face yang bisa dipakai');
+ if(m.verts.length>65535||m.faces.length>65535)throw Error('Mesh terlalu besar untuk COL');
+ const lo=[0,1,2].map(i=>m.verts.reduce((a,v)=>Math.min(a,v[i]),1e9)),hi=[0,1,2].map(i=>m.verts.reduce((a,v)=>Math.max(a,v[i]),-1e9)),c=lo.map((v,i)=>(v+hi[i])/2);
+ m.bounds={min:lo,max:hi,c,r:Math.hypot(...hi.map((v,i)=>v-c[i]))};return m;
+}
+function lightLevel(m,o,g){let k=g.i;if(g.dir&&o.v){const[a,b,c]=o.v.map(i=>m.verts[i]),p=c.map((v,i)=>v-a[i]),q=b.map((v,i)=>v-a[i]),n=[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]],len=Math.hypot(...n)||1,L=[Math.sin(g.az)*Math.cos(g.al),Math.cos(g.az)*Math.cos(g.al),Math.sin(g.al)],dot=Math.max(0,n.reduce((s,v,i)=>s+v/len*L[i],0));k=g.i*(g.amb+(1-g.amb)*dot)}return Math.max(0,Math.min(15,Math.round(k*15)))}
 </script>
 <script>
 const G={Default:'0 Default,1 Tarmac,2 Tarmac rusak,3 Tarmac sangat rusak',Beton:'4 Pavement,5 Pavement rusak,7 Concrete rusak,8 Painted ground,34 Concrete beach,89 Concrete',Kerikil:'6 Gravel,85 Roadside,101 Rubble',Rumput:'9 Short lush,10 Medium lush,11 Long lush,12 Short dry,13 Medium dry,14 Long dry,15 Golf rough,16 Golf smooth,20 Meadow,160 Park grass',Tanah:'19 Flower bed,21 Waste ground,22 Woodland ground,24 Mud wet,25 Mud dry,26 Dirt,27 Dirt track',Pasir:'28 Sand deep,29 Sand medium,30 Sand compact,33 Sand beach,74 Sand',Kaca:'45 Glass,46 Window besar,47 Window kecil,175 Unbreakable glass',Kayu:'42 Crates,43 Solid,44 Thin,70 Bench,72 Floorboard,73 Stairs,172 Picket fence',Besi:'50 Garage door,51 Thick plate,52 Scaffold pole,53 Lamp post,54 Metal gate,55 Chain fence,56 Girder,58 Container,63 Car,162 Stairs,164 Floor,167 Thin sheet,168 Barrel',Batu:'18 Steep cliff,35 Rock dry,36 Rock wet,37 Rock cliff,109 Mountain',Lain:'23 Vegetation,41 Hedge,38 Water riverbed,39 Water shallow,61 Cardboard,67 Rubber,68 Plastic,71 Carpet,178 Rail track'};
 const COL={Default:200,Beton:210,Kerikil:30,Rumput:110,Tanah:25,Pasir:48,Kaca:190,Kayu:18,Besi:240,Batu:280,Lain:330};
 const $=i=>document.getElementById(i),hue={};
+const NAMES='0 Default,1 Tarmac,2 Tarmac damaged,3 Tarmac really damaged,4 Pavement,5 Pavement damaged,6 Gravel,7 Concrete damaged,8 Painted ground,9 Grass short lush,10 Grass medium lush,11 Grass long lush,12 Grass short dry,13 Grass medium dry,14 Grass long dry,15 Golf grass rough,16 Golf grass smooth,17 Steep slidy grass,18 Steep cliff,19 Flower bed,20 Meadow,21 Waste ground,22 Woodland ground,23 Vegetation,24 Mud wet,25 Mud dry,26 Dirt,27 Dirt track,28 Sand deep,29 Sand medium,30 Sand compact,31 Sand arid,32 Sand more,33 Sand beach,34 Concrete beach,35 Rock dry,36 Rock wet,37 Rock cliff,38 Water riverbed,39 Water shallow,40 Corn field,41 Hedge,42 Wood crates,43 Wood solid,44 Wood thin,45 Glass,46 Glass window large,47 Glass window small,48 Empty1,49 Empty2,50 Garage door,51 Thick metal plate,52 Scaffold pole,53 Lamp post,54 Metal gate,55 Metal chain fence,56 Girder,57 Fire hydrant,58 Container,59 News vendor,60 Wheelbase,61 Cardboard box,62 Ped,63 Car,64 Car panel,65 Car moving component,66 Transparent cloth,67 Rubber,68 Plastic,69 Transparent stone,70 Wood bench,71 Carpet,72 Floorboard,73 Stairs wood,74 Sand,75 Sand dense,76 Sand arid 2,77 Sand compact 2,78 Sand rocky,79 Sand beach 2,80 Grass short,81 Grass meadow,82 Grass dry,83 Woodland,84 Wood dense,85 Roadside,86 Roadside desert,87 Flowerbed,88 Waste ground 2,89 Concrete,90 Office desk,91 711 shelf 1,92 711 shelf 2,93 711 shelf 3,94 Restaurant table,95 Bar table,96 Underwater lush,97 Underwater barren,98 Underwater coral,99 Underwater deep,100 Riverbed,101 Rubble,102 Bedroom floor,103 Kitchen floor,104 Livingroom floor,105 Corridor floor,106 711 floor,107 Fast food floor,108 Skanky floor,109 Mountain,110 Marsh,111 Bushy,112 Bushy mix,113 Bushy dry,114 Bushy mid,115 Grass wee flowers,116 Grass dry tall,117 Grass lush tall,118 Grass green mix,119 Grass brown mix,120 Grass low,121 Grass rocky,122 Grass small trees,123 Dirt rocky,124 Dirt weeds,125 Grass weeds,126 River edge,127 Poolside,128 Forest stumps,129 Forest sticks,130 Forest leaves,131 Desert rocks,132 Forest dry,133 Sparse flowers,134 Building site,135 Docklands,136 Industrial,137 Industrial jetty,138 Concrete litter,139 Alley rubbish,140 Junkyard piles,141 Junkyard ground,142 Dump,143 Cactus dense,144 Airport ground,145 Cornfield,146 Grass light,147 Grass lighter,148 Grass lighter 2,149 Grass mid 1,150 Grass mid 2,151 Grass dark,152 Grass dark 2,153 Grass dirt mix,154 Riverbed stone,155 Riverbed shallow,156 Riverbed weeds,157 Seaweed,158 Door,159 Plastic barrier,160 Park grass,161 Stairs stone,162 Stairs metal,163 Stairs carpet,164 Floor metal,165 Floor concrete,166 Bin bag,167 Thin metal sheet,168 Metal barrel,169 Plastic cone,170 Plastic dumpster,171 Metal dumpster,172 Wood picket fence,173 Wood slatted fence,174 Wood ranch fence,175 Unbreakable glass,176 Hay bale,177 Gore,178 Rail track'.split(',');
 for(const [g,l] of Object.entries(G)){const og=document.createElement('optgroup');og.label=g;for(const e of l.split(',')){const i=parseInt(e);og.append(new Option(e,i));hue[i]=COL[g]}$('mat').append(og)}
-{const og=document.createElement('optgroup');og.label='Semua ID';for(let i=0;i<=178;i++)og.append(new Option('ID '+i,i));$('mat').append(og)}
-let models=[],cur=0,sel=new Set(),hidden=new Set(),hist=[],file='baru.col',rx=1,ry=.7,zoom=1,pan=[0,0],center=null,radius=1,drawn=[],tab='face',mode='edit',rectOn=false,edged=true,drag=null;
+{const og=document.createElement('optgroup');og.label='Semua ID';for(const e of NAMES)og.append(new Option(e,parseInt(e)));$('mat').append(og)}
+for(const e of NAMES)$('from').append(new Option(e,parseInt(e)));
+let models=[],cur=0,sel=new Set(),hidden=new Set(),hist=[],file='baru.col',rx=1,ry=.7,zoom=1,pan=[0,0],center=null,radius=1,drawn=[],tab='face',mode='edit',rectOn=false,edged=true,drag=null,massal=false,multi=new Set(),selKey='';
+const targets=()=>massal&&multi.size?models.filter(m=>multi.has(m)):null;
 const M=()=>models[cur],cv=$('v'),cx=cv.getContext('2d');
 const items=m=>[...m.faces,...m.boxes,...m.spheres];
 const kind=o=>o.v?'face':o.r!==undefined?'sphere':'box';
-const ofTab=()=>M()?items(M()).filter(o=>kind(o)==tab&&!hidden.has(o)):[];
+const fits=o=>tab=='light'||kind(o)==tab;
+const ofTab=()=>M()?items(M()).filter(o=>fits(o)&&!hidden.has(o)):[];
 const corners=(m,o)=>o.v?o.v.map(i=>m.verts[i]):o.r!==undefined?[o.c.map(v=>v-o.r),o.c.map(v=>v+o.r)]:[o.min,o.max];
 function fit(objs){const m=M();if(!m)return;const p=(objs||items(m)).flatMap(o=>corners(m,o));if(!p.length){center=m.bounds.c.slice();radius=Math.max(m.bounds.r,4)}else{const lo=[0,1,2].map(i=>p.reduce((a,v)=>Math.min(a,v[i]),1e9)),hi=[0,1,2].map(i=>p.reduce((a,v)=>Math.max(a,v[i]),-1e9));center=lo.map((v,i)=>(v+hi[i])/2);radius=Math.max(1,Math.hypot(...hi.map((v,i)=>v-center[i])))}zoom=1;pan=[0,0]}
 function snap(){hist.push({models:structuredClone(models),cur});if(hist.length>15)hist.shift()}
-function renderList(){const q=$('find').value.toLowerCase();$('list').replaceChildren(...models.flatMap((m,i)=>{if(!m.name.toLowerCase().includes(q))return[];const d=document.createElement('div'),a=document.createElement('span'),b=document.createElement('small');a.textContent=`${i+1}. ${m.name}`;b.textContent=`COL${m.ver} F${m.faces.length} S${m.spheres.length} B${m.boxes.length}`;d.append(a,b);if(i==cur)d.className='on';d.onclick=()=>choose(i);return[d]}))}
+function renderList(){const q=$('find').value.toLowerCase();$('list').replaceChildren(...models.flatMap((m,i)=>{if(!m.name.toLowerCase().includes(q))return[];const d=document.createElement('div'),a=document.createElement('span'),b=document.createElement('small');a.textContent=`${i+1}. ${m.name}`;b.textContent=`COL${m.ver} F${m.faces.length} S${m.spheres.length} B${m.boxes.length}`;if(massal)a.textContent=(multi.has(m)?'\u2611 ':'\u2610 ')+a.textContent;d.append(a,b);if(i==cur)d.className='on';d.onclick=()=>{if(massal)multi.has(m)?multi.delete(m):multi.add(m);choose(i)};return[d]}))}
 function choose(i){cur=i;sel.clear();hidden.clear();fit();list()}
-function list(){renderList();const m=M();$('name').value=m?m.name:'';$('mid').value=m?m.id:0;$('file').textContent=m?`${file} (${models.length} model)`:'belum ada file';draw()}
+function banner(){document.querySelectorAll('[data-m]').forEach(e=>e.hidden=!massal);$('banner').textContent=multi.size?`Mode massal: ${multi.size} model dicentang. Surface dan lighting diterapkan ke SEMUA bagiannya.`:'Centang model di daftar.'}
+function list(){renderList();banner();selKey=null;const m=M();$('name').value=m?m.name:'';$('mid').value=m?m.id:0;$('file').textContent=m?`${file} (${models.length} model)`:'belum ada file';draw()}
 function draw(){
  const w=cv.clientWidth,h=cv.clientHeight,d=devicePixelRatio||1,m=M();cv.width=w*d;cv.height=h*d;cx.setTransform(d,0,0,d,0,0);drawn=[];
- if(!m){$('info').textContent='Buka file .col untuk mulai.';return}
+ if(!m){info();$('info').textContent='Buka file .col, .dff, atau .obj untuk mulai.';return}
  if(!center)fit();
  const k=zoom*Math.min(w,h)/(2.3*radius);
  const pr=v=>{const x=v[0]-center[0],y=v[1]-center[1],z=v[2]-center[2],a=x*Math.cos(ry)-y*Math.sin(ry),b=x*Math.sin(ry)+y*Math.cos(ry),c=b*Math.sin(rx)+z*Math.cos(rx),e=b*Math.cos(rx)-z*Math.sin(rx);return[w/2+pan[0]+a*k,h/2+pan[1]-c*k,e]};
@@ -164,16 +232,17 @@ function draw(){
   else{const c=pr(o.c);add(o,Array.from({length:16},(_,i)=>[c[0]+Math.cos(i/16*6.283)*o.r*k,c[1]+Math.sin(i/16*6.283)*o.r*k,c[2]]))}}
  drawn.sort((a,b)=>b.z-a.z);
  for(const q of drawn){cx.beginPath();q.pts.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();
-  const on=sel.has(q.o),l=22+(q.o.s[3]&15)*2.4;cx.fillStyle=on?'#ff2d20':`hsl(${hue[q.o.s[0]]??200} 45% ${l}%)`;cx.globalAlpha=q.o.v?1:.6;cx.fill();cx.globalAlpha=1;cx.strokeStyle=edged?(on?'#ffb0a8':'#5fb6d6'):cx.fillStyle;cx.lineWidth=.7;cx.stroke()}
+  const on=sel.has(q.o),l=22+(q.o.s[3]&15)*2.4,lv=$('ltarget').value=='night'?q.o.s[3]>>4:q.o.s[3]&15;cx.fillStyle=on?'#ff2d20':tab=='light'?`hsl(52 75% ${8+lv*4.5}%)`:`hsl(${hue[q.o.s[0]]??200} 45% ${l}%)`;cx.globalAlpha=q.o.v?1:.6;cx.fill();cx.globalAlpha=1;cx.strokeStyle=edged?(on?'#ffb0a8':'#5fb6d6'):cx.fillStyle;cx.lineWidth=.7;cx.stroke()}
  cx.lineWidth=1;const B=m.bounds,c=cube(B.min,B.max);for(let i=0;i<8;i++)for(const bit of [1,2,4])if(!(i&bit))line(c[i],c[i|bit],'#d9d58a66');
  const n=radius*.6;line(center,[center[0]+n,center[1],center[2]],'#f44');line(center,[center[0],center[1]+n,center[2]],'#4e4');line(center,[center[0],center[1],center[2]+n],'#48f');
  if(drag){cx.setLineDash([5,4]);cx.strokeStyle='#fff';cx.strokeRect(drag[0],drag[1],drag[2]-drag[0],drag[3]-drag[1]);cx.setLineDash([])}
+ info();
  const o=[...sel].pop();
  $('info').textContent=`Model ${cur+1}/${models.length} | Face ${m.faces.length} Sphere ${m.spheres.length} Box ${m.boxes.length} | Terpilih ${sel.size}`+(o?` | surface ${o.s[0]}, siang ${o.s[3]&15}, malam ${o.s[3]>>4}`:'');
 }
 const inside=(p,x,y)=>{let c=false;for(let a=0,b=p.length-1;a<p.length;b=a++)if((p[a][1]>y)!=(p[b][1]>y)&&x<(p[b][0]-p[a][0])*(y-p[a][1])/(p[b][1]-p[a][1])+p[a][0])c=!c;return c};
-function pick(x,y){for(let i=drawn.length-1;i>=0;i--)if(kind(drawn[i].o)==tab&&inside(drawn[i].pts,x,y))return drawn[i].o}
-function pickRect([a,b,c,d]){for(const q of drawn){if(kind(q.o)!=tab)continue;const x=q.pts.reduce((s,p)=>s+p[0],0)/q.pts.length,y=q.pts.reduce((s,p)=>s+p[1],0)/q.pts.length;if(x>=Math.min(a,c)&&x<=Math.max(a,c)&&y>=Math.min(b,d)&&y<=Math.max(b,d))sel.add(q.o)}}
+function pick(x,y){for(let i=drawn.length-1;i>=0;i--)if(fits(drawn[i].o)&&inside(drawn[i].pts,x,y))return drawn[i].o}
+function pickRect([a,b,c,d]){for(const q of drawn){if(!fits(q.o))continue;const x=q.pts.reduce((s,p)=>s+p[0],0)/q.pts.length,y=q.pts.reduce((s,p)=>s+p[1],0)/q.pts.length;if(x>=Math.min(a,c)&&x<=Math.max(a,c)&&y>=Math.min(b,d)&&y<=Math.max(b,d))sel.add(q.o)}}
 const pt=new Map();let moved=0;
 const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);if(!pt.size)moved=0;pt.set(e.pointerId,pos(e));if(pt.size>1)drag=null;else if(rectOn&&mode=='edit')drag=[...pos(e),...pos(e)]};
@@ -187,16 +256,25 @@ cv.onwheel=e=>{zoom*=e.deltaY<0?1.1:.9;draw()};
 const act=(id,fn,need=true)=>$(id).onclick=()=>{try{if(need&&!M())throw Error('Buka file atau buat model dulu');fn()}catch(e){alert(e.message)}};
 const canEdit=()=>{if(M().lines||(M().flags&1))throw Error('Model ini punya data garis/cone (biasanya kendaraan). Hanya surface dan brightness yang bisa diubah.')};
 const need=()=>{if(!sel.size)throw Error('Pilih dulu face/box/sphere')};
-const load=(input,append)=>$(input).onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const a=parseCol(await f.arrayBuffer());if(append&&models.length){snap();const i=models.length;models.push(...a);choose(i);alert(a.length+' model ditambahkan')}else{models=a;hist=[];file=f.name;$('find').value='';choose(0)}}catch(x){alert(x.message)}e.target.value=''};
+async function readModels(f){const ext=f.name.split('.').pop().toLowerCase(),base=f.name.replace(/\.[^.]*$/,'');
+ if(ext!='dff'&&ext!='obj')return parseCol(await f.arrayBuffer());
+ const surf=[+$('mat').value,0,0,(+$('day').value&15)|(+$('night').value&15)<<4];
+ const mesh=ext=='dff'?parseDff(await f.arrayBuffer()):parseObj(await f.text(),confirm('Apakah OBJ ini memakai sumbu Y sebagai atas?\nOK = ya (putar ke Z atas)\nBatal = sudah Z atas'));
+ return[meshModel(base,mesh,surf)]}
+const load=(input,append)=>$(input).onchange=async e=>{const files=[...e.target.files];if(!files.length)return;let first=!(append&&models.length),added=0;const bad=[];
+ for(const f of files){try{const a=await readModels(f);if(first){models=a;hist=[];multi.clear();file=f.name.replace(/\.(dff|obj)$/i,'.col');$('find').value='';first=false;choose(0)}else{snap();const i=models.length;models.push(...a);added+=a.length;choose(i)}}catch(x){bad.push(f.name+': '+x.message)}}
+ if(added)bad.unshift(added+' model ditambahkan');if(bad.length)alert(bad.join('\n'));e.target.value=''};
 load('open',false);load('imp',true);
-async function save(data,name){const C=window.Capacitor;
+async function save(data,name,quiet){const C=window.Capacitor;
  if(C&&C.isNativePlatform()){let s='';for(let i=0;i<data.length;i+=32768)s+=String.fromCharCode(...data.subarray(i,i+32768));
-  await C.Plugins.Filesystem.writeFile({path:'COL/'+name,data:btoa(s),directory:'DOCUMENTS',recursive:true});alert('Tersimpan di Documents/COL/'+name)}
+  await C.Plugins.Filesystem.writeFile({path:'COL/'+name,data:btoa(s),directory:'DOCUMENTS',recursive:true});if(!quiet)alert('Tersimpan di Documents/COL/'+name)}
  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click()}}
 const fail=e=>alert('Gagal menyimpan: '+e.message);
 act('save',()=>save(writeCol(models),file).catch(fail));
-act('exp',()=>save(writeCol([M()]),(M().name.replace(/[^\w-]/g,'_')||'model')+'.col').catch(fail));
-act('undo',()=>{const x=hist.pop();if(x){models=x.models;cur=x.cur;sel.clear();hidden.clear();list()}},false);
+const fname=m=>(m.name.replace(/[^\w-]/g,'_')||'model')+'.col';
+act('exp',()=>{const T=targets();save(writeCol(T||[M()]),T?'gabungan.col':fname(M())).catch(fail)});
+act('bsep',async()=>{const T=checked(),used=new Set();try{for(const m of T){let n=fname(m),k=2;while(used.has(n))n=fname(m).replace('.col','_'+k++ +'.col');used.add(n);await save(writeCol([m]),n,true)}alert(T.length+' file diekspor'+(window.Capacitor?' ke Documents/COL':''))}catch(e){fail(e)}});
+act('undo',()=>{const x=hist.pop();if(x){models=x.models;cur=x.cur;sel.clear();hidden.clear();multi.clear();center=null;list()}},false);
 act('mnew',()=>{snap();models.push(emptyModel('model_baru'));choose(models.length-1)},false);
 act('mdup',()=>{snap();const c=structuredClone(M());c.name=c.name.slice(0,19)+'_2';models.push(c);choose(models.length-1)});
 act('mdel',()=>{if(!confirm('Hapus model '+M().name+'?'))return;snap();models.splice(cur,1);choose(Math.max(0,cur-1))});
@@ -206,9 +284,36 @@ act('inv',()=>{ofTab().forEach(o=>sel.has(o)?sel.delete(o):sel.add(o));draw()});
 act('same',()=>{need();const s=new Set([...sel].map(o=>o.s[0]));ofTab().filter(o=>s.has(o.s[0])).forEach(o=>sel.add(o));draw()});
 act('hide',()=>{need();sel.forEach(o=>hidden.add(o));sel.clear();draw()});
 act('unhide',()=>{hidden.clear();draw()});
-function edit(fn){need();const idx=items(M()).map((o,i)=>sel.has(o)?i:-1).filter(i=>i>=0);snap();idx.forEach(i=>fn(items(M())[i]));draw()}
-act('amat',()=>{edit(o=>o.s[0]=+$('mat').value)});
-act('alight',()=>{const c=v=>Math.max(0,Math.min(15,Math.round(+v)||0));edit(o=>o.s[3]=c($('day').value)|c($('night').value)<<4)});
+const sname=i=>NAMES[i]||i+' (tidak dikenal)';
+const scope=()=>M()?(sel.size?[...sel]:items(M())):[];
+function info(){const m=M(),list=scope(),key=cur+'|'+(m?items(m).map((o,i)=>sel.has(o)?i:'').join():'')+'|'+list.map(o=>o.s[0]+'.'+o.s[3]).join()+'|'+tab;if(key===selKey)return;selKey=key;
+ const n=new Map();list.forEach(o=>n.set(o.s[0],(n.get(o.s[0])||0)+1));
+ $('surfinfo').textContent=!list.length?'Surface: belum ada data':(sel.size?`Surface terpilih (${sel.size} bagian): `:'Surface di model ini: ')+[...n].sort((a,b)=>b[1]-a[1]).map(([s,c])=>`${sname(s)} ×${c}`).join(', ');
+ if(list.length&&(sel.size?n.size==1:true)){const top=[...n].sort((a,b)=>b[1]-a[1])[0][0];if(sel.size)$('mat').value=top;$('from').value=top}
+ const stat=sh=>{const v=list.map(o=>o.s[3]>>sh&15);if(!v.length)return null;return{avg:v.reduce((a,b)=>a+b,0)/v.length,min:v.reduce((a,b)=>Math.min(a,b)),max:v.reduce((a,b)=>Math.max(a,b))}};
+ const d=stat(0),g=stat(4),t=x=>`rata-rata ${x.avg.toFixed(1)}/15 (${(x.avg/.15).toFixed(1)}%), rentang ${x.min}-${x.max}`;
+ $('lnow').textContent=d?`${sel.size?'Bagian terpilih':'Model ini'} — Siang: ${t(d)}. Malam: ${t(g)}.`:'Belum ada data lighting.';
+ if(d){$('day').value=Math.round(d.avg);$('night').value=Math.round(g.avg);$('int').value=(($('ltarget').value=='night'?g:d).avg/.15).toFixed(1)}labels()}
+function labels(){$('oint').textContent=(+$('int').value).toFixed(1)+' %';$('oaz').textContent=$('az').value+'°';$('oal').textContent=$('al').value+'°';$('oamb').textContent=(+$('amb').value).toFixed(1)+' %';for(const i of ['az','al','amb'])$(i).disabled=!$('dir').checked;$('swatch').style.background=`hsl(60 100% ${$('int').value/2}%)`}
+function edit(fn){const T=targets();if(T){if(!confirm(`Terapkan ke semua bagian di ${T.length} model?`))return;snap();T.forEach(m=>items(m).forEach(o=>fn(o,m)));list();return}
+ need();const idx=items(M()).map((o,i)=>sel.has(o)?i:-1).filter(i=>i>=0);snap();idx.forEach(i=>fn(items(M())[i],M()));draw()}
+act('amat',()=>{const v=+$('mat').value;edit(o=>o.s[0]=v)});
+act('swap',()=>{const a=+$('from').value,b=+$('mat').value,T=targets()||[M()],n=T.flatMap(items).filter(o=>o.s[0]==a).length;if(!n)throw Error('Tidak ada bagian dengan surface '+sname(a));if(!confirm(`Ganti ${n} bagian di ${T.length} model: ${sname(a)} ke ${sname(b)}?`))return;snap();T.flatMap(items).forEach(o=>{if(o.s[0]==a)o.s[0]=b});list()});
+const nib=v=>Math.max(0,Math.min(15,Math.round(+v)||0));
+act('alight',()=>{const v=nib($('day').value)|nib($('night').value)<<4;edit(o=>o.s[3]=v)});
+act('gen',()=>{const g={i:$('int').value/100,dir:$('dir').checked,az:$('az').value*Math.PI/180,al:$('al').value*Math.PI/180,amb:$('amb').value/100},t=$('ltarget').value;
+ const fn=(o,m)=>{const v=lightLevel(m,o,g);if(t!='night')o.s[3]=o.s[3]&240|v;if(t!='day')o.s[3]=o.s[3]&15|v<<4};
+ if(targets()||sel.size)edit(fn);else{if(!confirm('Tidak ada yang dipilih. Terapkan ke seluruh model ini?'))return;snap();items(M()).forEach(o=>fn(o,M()));draw()}});
+act('ldef',()=>{$('int').value=100;$('dir').checked=false;$('az').value=0;$('al').value=45;$('amb').value=50;labels()},false);
+for(const i of ['int','az','al','amb','dir'])$(i).oninput=labels;
+$('ltarget').onchange=()=>{selKey=null;draw()};
+$('multi').onclick=()=>{massal=!massal;multi.clear();sel.clear();$('multi').classList.toggle('on',massal);list()};
+act('mall',()=>{const q=$('find').value.toLowerCase();models.filter(m=>m.name.toLowerCase().includes(q)).forEach(m=>multi.add(m));list()});
+act('lall',()=>{ofTab().forEach(o=>sel.add(o));draw()});
+act('lnone',()=>{sel.clear();draw()});
+act('mclr',()=>{multi.clear();list()});
+const checked=()=>{const T=targets();if(!T)throw Error('Centang model dulu');return T};
+act('bdel',()=>{const T=checked();if(!confirm(`Hapus ${T.length} model?`))return;snap();models=models.filter(m=>!multi.has(m));multi.clear();choose(Math.max(0,Math.min(cur,models.length-1)));if(!M())cx.clearRect(0,0,cv.width,cv.height)});
 act('del',()=>{need();canEdit();snap();const m=M(),keep=o=>!sel.has(o);m.faces=m.faces.filter(keep);m.boxes=m.boxes.filter(keep);m.spheres=m.spheres.filter(keep);if(!m.faces.length)m.verts=[];m.dirty=true;sel.clear();list()});
 function adder(type){canEdit();const m=M(),s=+$('size').value/2;if(!(s>0))throw Error('Ukuran harus lebih dari 0');
  const c=['x','y','z'].map(i=>+$(i).value||0),lo=c.map(v=>v-s),hi=c.map(v=>v+s),surf=[+$('mat').value,0,0,(+$('day').value&15)|(+$('night').value&15)<<4];
@@ -222,8 +327,8 @@ act('abox',()=>adder('box'));act('asph',()=>adder('sph'));act('apln',()=>adder('
 act('move',()=>{need();canEdit();if([...sel].some(o=>o.v))throw Error('Hanya untuk box/sphere');const c=['x','y','z'].map(i=>+$(i).value||0);
  edit(o=>{if(o.r!==undefined){grow(M(),c.map(v=>v-o.r),c.map(v=>v+o.r));o.c=c.slice()}else{const h=o.max.map((v,i)=>(v-o.min[i])/2);o.min=c.map((v,i)=>v-h[i]);o.max=c.map((v,i)=>v+h[i]);grow(M(),o.min,o.max)}});M().dirty=true});
 act('ren',()=>{snap();M().name=$('name').value;M().id=(+$('mid').value)&65535;list()});
-function setTab(t){tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));$('selpane').hidden=t=='model';$('modpane').hidden=t!='model';document.querySelectorAll('[data-for]').forEach(b=>b.hidden=!b.dataset.for.includes(t));$('move').parentElement.hidden=t=='face'}
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{setTab(b.dataset.t);sel.clear();draw()});
+function setTab(t){tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));$('selpane').hidden=t=='model'||t=='light';$('lightpane').hidden=t!='light';$('modpane').hidden=t!='model';selKey=null;document.querySelectorAll('[data-for]').forEach(b=>b.hidden=!b.dataset.for.includes(t));$('move').parentElement.hidden=t=='face'}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{setTab(b.dataset.t);if(tab!='light')sel=new Set([...sel].filter(o=>kind(o)==tab));draw()});
 const setMode=v=>{mode=v;$('mview').classList.toggle('on',v=='view');$('medit').classList.toggle('on',v=='edit');drag=null;draw()};
 $('mview').onclick=()=>setMode('view');$('medit').onclick=()=>setMode('edit');
 $('rect').onclick=()=>{rectOn=!rectOn;$('rect').classList.toggle('on',rectOn);if(rectOn)setMode('edit')};
