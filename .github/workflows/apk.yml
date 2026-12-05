@@ -4,10 +4,10 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - name: Siapkan proyek
         run: |
@@ -21,12 +21,10 @@ jobs:
         run: |
           R=android/app/src/main/res
           sed -i '/name="AppTheme.NoActionBar"/a <item name="android:windowBackground">@android:color/black</item><item name="android:statusBarColor">@android:color/black</item><item name="android:navigationBarColor">@android:color/black</item>' $R/values/styles.xml
-          rm -rf $R/mipmap-anydpi-v26
-          for s in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
-              convert icon.png -resize ${s#*:}x${s#*:} $R/mipmap-${s%:*}/$n.png
-            done
-          done
+          rm -rf $R/mipmap-*
+          mkdir -p $R/mipmap-xxxhdpi
+          cp icon.png $R/mipmap-xxxhdpi/ic_launcher.png
+          cp icon.png $R/mipmap-xxxhdpi/ic_launcher_round.png
       - name: Build
         run: cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
