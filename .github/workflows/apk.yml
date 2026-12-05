@@ -15,7 +15,18 @@ jobs:
           npm init -y
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/filesystem@7
           npx cap init "COL Editor SA" com.coleditor.sa --web-dir www
+          node -e "const f='capacitor.config.json',c=require('./'+f);c.android={adjustMarginsForEdgeToEdge:'force'};require('fs').writeFileSync(f,JSON.stringify(c))"
           npx cap add android
+      - name: Warna bar dan ikon
+        run: |
+          R=android/app/src/main/res
+          sed -i '/name="AppTheme.NoActionBar"/a <item name="android:windowBackground">@android:color/black</item><item name="android:statusBarColor">@android:color/black</item><item name="android:navigationBarColor">@android:color/black</item>' $R/values/styles.xml
+          rm -rf $R/mipmap-anydpi-v26
+          for s in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
+              convert icon.png -resize ${s#*:}x${s#*:} $R/mipmap-${s%:*}/$n.png
+            done
+          done
       - name: Build
         run: cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
