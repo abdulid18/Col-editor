@@ -209,11 +209,15 @@ function lightLevel(m,o,g){let k=g.i;if(g.dir&&o.v){const[a,b,c]=o.v.map(i=>m.ve
 <div class="r"><button id="addok">Tambah</button><button id="addcancel">Batal</button></div></div>
 <div id="simbox" class="sheet" hidden><div class="r"><h4>Sederhanakan model jadi collision ringan</h4><button id="simx">Tutup</button></div>
 <div class="r"><label class="f">Pilih DFF/OBJ<input id="simfile" multiple type="file" hidden></label><span id="simname" style="color:#9ab;overflow:hidden;text-overflow:ellipsis"></span></div>
-<div class="r">Hasil <select id="simmode"><option value="mix">Campuran (kotak, bola, mesh kasar)</option><option value="box">Kotak saja</option><option value="mesh">Mesh kasar saja</option></select></div>
-<label>Detail: <output id="simn"></output><input id="simdet" type="range" min="6" max="64" value="20"></label>
-<div class="r">Maks kotak <input id="simmax" type="number" value="24" min="1" max="500"><label><input id="simfill" type="checkbox" checked> Isi bagian dalam</label></div>
+<div class="r">Cara <select id="simmode"><option value="decim">Mesh asli disederhanakan (ikut bentuk)</option><option value="mix">Voxel: campuran kotak, bola, mesh</option><option value="box">Voxel: kotak saja</option><option value="mesh">Voxel: mesh kasar saja</option></select></div>
+<div class="fh" id="simhelp"></div>
+<div class="r" id="simrtri">Target segitiga <input id="simtri" type="number" value="800" min="12" max="20000"></div>
+<label id="simrdet">Detail: <output id="simn"></output><input id="simdet" type="range" min="6" max="64" value="24"></label>
+<div class="r" id="simrmax">Maks kotak <input id="simmax" type="number" value="24" min="1" max="500"><label><input id="simfill" type="checkbox" checked> Isi bagian dalam</label></div>
+<div class="r">Buang objek kecil (%) <input id="simcull" type="number" value="3" min="0" max="30" step="0.5"></div>
+<div class="fh">Objek yang ukurannya di bawah persen ini dari objek terbesar dibuang (misalnya orang-orangan di plaza). Isi 0 untuk mempertahankan semuanya.</div>
 <div class="r"><button id="simgo">Buat dari file</button><button id="simcur">Dari model aktif</button></div>
-<div class="fh" style="white-space:pre-wrap">Material dan lighting mengikuti pilihan di tab Face dan Lighting. Menjalankan ulang dengan nama file yang sama akan mengganti hasil sebelumnya.</div>
+<div class="fh" style="white-space:pre-wrap">Material dan lighting mengikuti pilihan di tab Face dan Lighting. Menjalankan ulang dengan nama file yang sama mengganti hasil sebelumnya.</div>
 <div id="simlog" class="fh" style="white-space:pre-wrap;color:#e8e8e8"></div></div>
 <script>
 const G={Default:'0 Default,1 Tarmac,2 Tarmac rusak,3 Tarmac sangat rusak',Beton:'4 Pavement,5 Pavement rusak,7 Concrete rusak,8 Painted ground,34 Concrete beach,89 Concrete',Kerikil:'6 Gravel,85 Roadside,101 Rubble',Rumput:'9 Short lush,10 Medium lush,11 Long lush,12 Short dry,13 Medium dry,14 Long dry,15 Golf rough,16 Golf smooth,20 Meadow,160 Park grass',Tanah:'19 Flower bed,21 Waste ground,22 Woodland ground,24 Mud wet,25 Mud dry,26 Dirt,27 Dirt track',Pasir:'28 Sand deep,29 Sand medium,30 Sand compact,33 Sand beach,74 Sand',Kaca:'45 Glass,46 Window besar,47 Window kecil,175 Unbreakable glass',Kayu:'42 Crates,43 Solid,44 Thin,70 Bench,72 Floorboard,73 Stairs,172 Picket fence',Besi:'50 Garage door,51 Thick plate,52 Scaffold pole,53 Lamp post,54 Metal gate,55 Chain fence,56 Girder,58 Container,63 Car,162 Stairs,164 Floor,167 Thin sheet,168 Barrel',Batu:'18 Steep cliff,35 Rock dry,36 Rock wet,37 Rock cliff,109 Mountain',Lain:'23 Vegetation,41 Hedge,38 Water riverbed,39 Water shallow,61 Cardboard,67 Rubber,68 Plastic,71 Carpet,178 Rail track'};
@@ -460,8 +464,93 @@ function surfaceQuads(cells,solid,dims,emit){
     for(let b=0;b<h;b++)for(let a=0;a<w;a++)mask[(j+b)*du+i+a]=0;
     emit(d,s,s>0?k+1:k,i,j,w,h)}}}
 }
+function finishModel(m){
+ if(!(m.boxes.length||m.spheres.length||m.faces.length))throw Error('Tidak ada hasil, coba detail lebih tinggi');
+ if(m.verts.some(p=>p.some(x=>Math.abs(x)>255.99)))throw Error('Ukuran model melebihi batas COL (±255)');
+ if(m.verts.length>65535||m.faces.length>65535)throw Error('Mesh terlalu besar untuk COL');
+ const pts=[];for(const b of m.boxes)pts.push(b.min,b.max);for(const s of m.spheres)pts.push(s.c.map(x=>x-s.r),s.c.map(x=>x+s.r));pts.push(...m.verts);
+ const bl=[0,1,2].map(k=>Math.min(...pts.map(p=>p[k]))),bh=[0,1,2].map(k=>Math.max(...pts.map(p=>p[k]))),bc=bl.map((v,k)=>(v+bh[k])/2);
+ m.bounds={min:bl,max:bh,c:bc,r:Math.hypot(...bh.map((v,k)=>v-bc[k]))};
+}
+
+/* ---- mesh decimation (quadric edge collapse), keeps the real shape ---- */
+function prepMesh(mesh,frac){
+ const key=p=>Math.round(p[0]*1000)+','+Math.round(p[1]*1000)+','+Math.round(p[2]*1000),mp=new Map(),V=[],rm=[];
+ for(const p of mesh.verts){const k=key(p);if(!mp.has(k)){mp.set(k,V.length);V.push(p.slice())}rm.push(mp.get(k))}
+ let T=[];for(const t of mesh.tris){const a=rm[t[0]],b=rm[t[1]],c=rm[t[2]];if(a!=b&&b!=c&&a!=c)T.push([a,b,c])}
+ let dropped=0;
+ if(frac>0&&T.length){
+  const par=V.map((_,i)=>i),f=x=>{while(par[x]!=x){par[x]=par[par[x]];x=par[x]}return x};
+  for(const t of T){par[f(t[1])]=f(t[0]);par[f(t[2])]=f(t[0])}
+  const lo=new Map(),hi=new Map();
+  for(const t of T)for(const v of t){const r=f(v);if(!lo.has(r)){lo.set(r,[1e9,1e9,1e9]);hi.set(r,[-1e9,-1e9,-1e9])}
+   for(let k=0;k<3;k++){lo.get(r)[k]=Math.min(lo.get(r)[k],V[v][k]);hi.get(r)[k]=Math.max(hi.get(r)[k],V[v][k])}}
+  const diag=r=>Math.hypot(...[0,1,2].map(k=>hi.get(r)[k]-lo.get(r)[k]));
+  let top=0;for(const r of lo.keys())top=Math.max(top,diag(r));
+  const keep=T.filter(t=>diag(f(t[0]))>=frac*top);dropped=T.length-keep.length;T=keep}
+ return{mesh:{verts:V,tris:T},dropped};
+}
+function decimate(V0,T0,target){
+ const used=new Set();T0.forEach(t=>t.forEach(v=>used.add(v)));
+ const n=V0.length,P=V0.map(p=>p.slice()),Q=V0.map(()=>new Float64Array(10)),F=T0.map(t=>t.slice()),alive=new Uint8Array(F.length).fill(1);
+ const vf=V0.map(()=>new Set()),vlive=new Uint8Array(n).fill(1),ver=new Int32Array(n);
+ const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ const addP=(q,a,b,c,d,w)=>{q[0]+=w*a*a;q[1]+=w*a*b;q[2]+=w*a*c;q[3]+=w*a*d;q[4]+=w*b*b;q[5]+=w*b*c;q[6]+=w*b*d;q[7]+=w*c*c;q[8]+=w*c*d;q[9]+=w*d*d};
+ const ec=new Map(),ekey=(a,b)=>a<b?a*n+b:b*n+a;
+ F.forEach((t,i)=>{const[a,b,c]=t.map(v=>P[v]),nn=crs(sub(b,a),sub(c,a)),l=Math.hypot(...nn);if(l<1e-12){alive[i]=0;return}
+  const u=nn.map(x=>x/l),d=-dot(u,a);for(const v of t){addP(Q[v],u[0],u[1],u[2],d,l/2);vf[v].add(i)}
+  for(let k=0;k<3;k++){const e=ekey(t[k],t[(k+1)%3]);ec.set(e,(ec.get(e)||0)+1)}});
+ F.forEach((t,i)=>{if(!alive[i])return;const[a,b,c]=t.map(v=>P[v]),nn=crs(sub(b,a),sub(c,a)),l=Math.hypot(...nn),u=nn.map(x=>x/l);
+  for(let k=0;k<3;k++){const p=t[k],q=t[(k+1)%3];if(ec.get(ekey(p,q))!=1)continue;
+   const ed=sub(P[q],P[p]),el=Math.hypot(...ed),pl=crs(ed,u),pl2=Math.hypot(...pl);if(pl2<1e-12)continue;
+   const w=pl.map(x=>x/pl2),d=-dot(w,P[p]);addP(Q[p],w[0],w[1],w[2],d,el*el*4);addP(Q[q],w[0],w[1],w[2],d,el*el*4)}});
+ const err=(q,p)=>{const[x,y,z]=p;return q[0]*x*x+2*q[1]*x*y+2*q[2]*x*z+2*q[3]*x+q[4]*y*y+2*q[5]*y*z+2*q[6]*y+q[7]*z*z+2*q[8]*z+q[9]};
+ const cost=(a,b)=>{const q=Q[a].map((v,i)=>v+Q[b][i]),m=P[a].map((v,k)=>(v+P[b][k])/2),el=Math.hypot(...sub(P[a],P[b]));
+  const A=[[q[0],q[1],q[2]],[q[1],q[4],q[5]],[q[2],q[5],q[7]]],r=[-q[3],-q[6],-q[8]];
+  const det=A[0][0]*(A[1][1]*A[2][2]-A[1][2]*A[2][1])-A[0][1]*(A[1][0]*A[2][2]-A[1][2]*A[2][0])+A[0][2]*(A[1][0]*A[2][1]-A[1][1]*A[2][0]);
+  let cand=[P[a],P[b],m];
+  if(Math.abs(det)>1e-10){
+   const c0=[r[0]*(A[1][1]*A[2][2]-A[1][2]*A[2][1])-A[0][1]*(r[1]*A[2][2]-A[1][2]*r[2])+A[0][2]*(r[1]*A[2][1]-A[1][1]*r[2]),
+    A[0][0]*(r[1]*A[2][2]-A[1][2]*r[2])-r[0]*(A[1][0]*A[2][2]-A[1][2]*A[2][0])+A[0][2]*(A[1][0]*r[2]-r[1]*A[2][0]),
+    A[0][0]*(A[1][1]*r[2]-r[1]*A[2][1])-A[0][1]*(A[1][0]*r[2]-r[1]*A[2][0])+r[0]*(A[1][0]*A[2][1]-A[1][1]*A[2][0])].map(x=>x/det);
+   if(Math.hypot(...sub(c0,m))<=2*el+1e-9)cand=[c0,...cand]}
+  let best=null,be=1e30;for(const c of cand){const e=err(q,c);if(e<be){be=e;best=c}}
+  return{c:Math.max(0,be),p:best}};
+ const heap=[],push=e=>{heap.push(e);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p].c<=heap[i].c)break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}},
+  pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){let m=i,a=2*i+1,b=a+1;if(a<heap.length&&heap[a].c<heap[m].c)m=a;if(b<heap.length&&heap[b].c<heap[m].c)m=b;if(m==i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return t};
+ const addEdge=(a,b)=>{const r=cost(a,b);push({c:r.c,a,b,va:ver[a],vb:ver[b],p:r.p})};
+ const seen=new Set();F.forEach((t,i)=>{if(!alive[i])return;for(let k=0;k<3;k++){const a=t[k],b=t[(k+1)%3],e=ekey(a,b);if(!seen.has(e)){seen.add(e);addEdge(a,b)}}});
+ let nf=alive.reduce((s,x)=>s+x,0);
+ const flips=(a,b,np)=>{for(const v of[a,b])for(const i of vf[v]){const t=F[i];if(t.includes(a)&&t.includes(b))continue;
+   const o=t.map(x=>P[x]),nw=t.map(x=>x==a||x==b?np:P[x]);
+   const n0=crs(sub(o[1],o[0]),sub(o[2],o[0])),n1=crs(sub(nw[1],nw[0]),sub(nw[2],nw[0])),l0=Math.hypot(...n0),l1=Math.hypot(...n1);
+   if(l1<1e-12*Math.max(1,l0)||dot(n0,n1)<.2*l0*l1)return true}return false};
+ while(nf>target&&heap.length){
+  const e=pop();if(!vlive[e.a]||!vlive[e.b]||ver[e.a]!=e.va||ver[e.b]!=e.vb)continue;
+  if(flips(e.a,e.b,e.p))continue;
+  const a=e.a,b=e.b;P[a]=e.p;Q[a]=Q[a].map((v,i)=>v+Q[b][i]);vlive[b]=0;
+  for(const i of[...vf[b]]){const t=F[i];
+   if(t.includes(a)){alive[i]=0;nf--;for(const v of t)vf[v].delete(i)}
+   else{t[t.indexOf(b)]=a;vf[b].delete(i);vf[a].add(i)}}
+  ver[a]++;ver[b]++;
+  const nb=new Set();for(const i of vf[a])for(const v of F[i])if(v!=a)nb.add(v);
+  for(const w of nb)addEdge(a,w)}
+ const idx=new Map(),V=[],T=[];
+ F.forEach((t,i)=>{if(!alive[i])return;T.push(t.map(v=>{if(!idx.has(v)){idx.set(v,V.length);V.push(P[v])}return idx.get(v)}))});
+ return{verts:V,tris:T};
+}
+function simplifyDecim(mesh,name,surf,o){
+ const p=prepMesh(mesh,(o.cull||0)/100);if(!p.mesh.tris.length)throw Error('Tidak ada segitiga tersisa, kecilkan "buang objek kecil"');
+ const d=decimate(p.mesh.verts,p.mesh.tris,Math.max(4,Math.round(o.tri))),m=emptyModel(name.slice(0,21)),vm=new Map();
+ const vtx=q=>{q=q.map(x=>Math.round(x*128)/128);const k=q.join();if(!vm.has(k)){vm.set(k,m.verts.length);m.verts.push(q)}return vm.get(k)};
+ for(const t of d.tris){const ix=t.map(v=>vtx(d.verts[v]));if(new Set(ix).size==3)m.faces.push({v:ix,s:surf.slice()})}
+ finishModel(m);
+ return{model:m,stats:{n:0,cs:0,boxes:0,spheres:0,faces:m.faces.length,inTris:mesh.tris.length,dropped:p.dropped}};
+}
 /* mesh = {verts,tris}; o = {n,mode:'mix'|'box'|'mesh',fill,maxBox}. Returns {model,stats}. */
 function simplify(mesh,name,surf,o){
+ if(o.mode=='decim')return simplifyDecim(mesh,name,surf,o);
+ if(o.cull>0){const p=prepMesh(mesh,o.cull/100);mesh=p.mesh;o.dropped=p.dropped}
  const V=mesh.verts;if(!V.length||!mesh.tris.length)throw Error('Model tidak punya face');
  const lo=[0,1,2].map(k=>V.reduce((a,p)=>Math.min(a,p[k]),1e9)),hi0=[0,1,2].map(k=>V.reduce((a,p)=>Math.max(a,p[k]),-1e9));
  const hi=hi0.map((v,k)=>Math.max(v,lo[k]+.1)),ext=hi.map((v,k)=>v-lo[k]),longest=Math.max(...ext);
@@ -505,43 +594,45 @@ function simplify(mesh,name,surf,o){
    let q=[P(i,j),P(i+w,j),P(i+w,j+h),P(i,j+h)];if(s<0)q=[q[0],q[3],q[2],q[1]];
    const ix=q.map(vtx);
    for(const t of[[ix[0],ix[2],ix[1]],[ix[0],ix[3],ix[2]]])if(new Set(t).size==3)m.faces.push({v:t,s:surf.slice()})})}
- if(!(m.boxes.length||m.spheres.length||m.faces.length))throw Error('Tidak ada hasil, coba detail lebih tinggi');
- if(m.verts.some(p=>p.some(x=>Math.abs(x)>255.99)))throw Error('Ukuran model melebihi batas COL (±255)');
- if(m.verts.length>65535||m.faces.length>65535)throw Error('Mesh terlalu besar untuk COL');
- const pts=[];for(const b of m.boxes)pts.push(b.min,b.max);for(const s of m.spheres)pts.push(s.c.map(x=>x-s.r),s.c.map(x=>x+s.r));pts.push(...m.verts);
- const bl=[0,1,2].map(k=>Math.min(...pts.map(p=>p[k]))),bh=[0,1,2].map(k=>Math.max(...pts.map(p=>p[k]))),bc=bl.map((v,k)=>(v+bh[k])/2);
- m.bounds={min:bl,max:bh,c:bc,r:Math.hypot(...bh.map((v,k)=>v-bc[k]))};
- return{model:m,stats:{n:N,cs,boxes:m.boxes.length,spheres:m.spheres.length,faces:m.faces.length,inTris:mesh.tris.length}};
+ finishModel(m);
+ return{model:m,stats:{n:N,cs,boxes:m.boxes.length,spheres:m.spheres.length,faces:m.faces.length,inTris:mesh.tris.length,dropped:o.dropped||0}};
 }
 
 /* ---- Sederhanakan dialog ---- */
 const simSurf=()=>[+$('mat').value,0,0,(+$('day').value&15)|(+$('night').value&15)<<4];
-const simOpt=()=>({n:+$('simdet').value,mode:$('simmode').value,fill:$('simfill').checked,maxBox:Math.max(1,Math.min(500,Math.round(+$('simmax').value)||24))});
+const simOpt=()=>({n:+$('simdet').value,mode:$('simmode').value,fill:$('simfill').checked,maxBox:Math.max(1,Math.min(500,Math.round(+$('simmax').value)||24)),
+ tri:Math.max(12,Math.min(20000,Math.round(+$('simtri').value)||800)),cull:Math.max(0,Math.min(30,+$('simcull').value||0))});
 let simFiles=[];
-function simLabel(){$('simn').textContent=$('simdet').value+' kotak sepanjang sisi terpanjang';$('simmax').disabled=$('simmode').value=='mesh'}
+function simLabel(){const md=$('simmode').value,dc=md=='decim';
+ $('simn').textContent=$('simdet').value+' kotak sepanjang sisi terpanjang';
+ $('simrtri').hidden=!dc;$('simrdet').hidden=dc;$('simrmax').hidden=dc||md=='mesh';
+ $('simhelp').textContent=dc?'Bentuk asli dipertahankan (atap miring, tiang tetap sama besar), hanya jumlah segitiganya dikurangi.':'Berbasis kotak (voxel): bentuk miring jadi bertangga dan bagian tipis jadi lebih tebal. Cocok untuk bangunan kotak.'}
 function simAdd(list,msgs){
- if(!list.length)return;snap();
- for(const r of list){const m=r.model,i=models.findIndex(x=>x.simKey===m.simKey&&m.simKey);if(i>=0)models[i]=m;else models.push(m)}
+ if(!list.length){$('simlog').textContent=msgs.join('\n');return}snap();
+ for(const r of list){const m=r.model,i=models.findIndex(x=>m.simKey&&x.simKey===m.simKey);if(i>=0)models[i]=m;else models.push(m)}
  choose(models.indexOf(list[list.length-1].model));
  $('simlog').textContent=msgs.join('\n')}
 async function simFromFiles(){
  if(!simFiles.length)throw Error('Pilih file DFF atau OBJ dulu');
- const o=simOpt(),surf=simSurf(),out=[],msgs=[];let yup=null;
+ const surf=simSurf(),out=[],msgs=[];let yup=null;
  for(const f of simFiles){try{
   const ext=f.name.split('.').pop().toLowerCase(),base=f.name.replace(/\.[^.]*$/,'');
   let mesh;
   if(ext=='dff')mesh=parseDff(await f.arrayBuffer());
   else if(ext=='obj'){if(yup===null)yup=confirm('Apakah OBJ ini memakai sumbu Y sebagai atas?\nOK = ya (putar ke Z atas)\nBatal = sudah Z atas');mesh=parseObj(await f.text(),yup)}
   else throw Error('Hanya .dff atau .obj');
-  const r=simplify(mesh,base,surf,o);r.model.simKey=base;out.push(r);msgs.push(simMsg(base,r.stats))}
+  const o=simOpt(),r=simplify(mesh,base,surf,o);r.model.simKey=base;out.push(r);msgs.push(simMsg(base,r.stats,o))}
   catch(x){msgs.push(f.name+': GAGAL, '+x.message)}}
  if(!models.length&&out.length){models=[];hist=[];multi.clear();file=out[0].model.name+'.col';$('find').value=''}
  simAdd(out,msgs)}
-function simMsg(name,s){return `${name}: ${s.boxes} kotak, ${s.spheres} bola, ${s.faces} face (asli ${s.inTris} segitiga), detail ${s.n}`+(s.n<+$('simdet').value?` (diturunkan dari ${$('simdet').value} agar muat ${$('simmax').value} kotak)`:'')}
+function simMsg(name,s,o){
+ const cut=s.dropped?`, ${s.dropped} segitiga objek kecil dibuang`:'';
+ if(o.mode=='decim')return `${name}: ${s.faces} face (asli ${s.inTris}${cut})`;
+ return `${name}: ${s.boxes} kotak, ${s.spheres} bola, ${s.faces} face (asli ${s.inTris}${cut}), detail ${s.n}`+(s.n<o.n&&o.mode=='box'?` (diturunkan dari ${o.n} agar muat ${o.maxBox} kotak)`:'')}
 function simFromCurrent(){
  const m=M();if(!m)throw Error('Buka atau pilih model dulu');if(!m.faces.length)throw Error('Model aktif tidak punya face untuk disederhanakan');
- const r=simplify({verts:m.verts,tris:m.faces.map(f=>f.v)},m.name.slice(0,18)+'_s',simSurf(),simOpt());r.model.simKey='cur:'+m.name;
- simAdd([r],[simMsg(m.name,r.stats)+'\n(hanya face model aktif yang dipakai, kotak dan bola aslinya diabaikan)'])}
+ const o=simOpt(),r=simplify({verts:m.verts,tris:m.faces.map(f=>f.v)},m.name.slice(0,18)+'_s',simSurf(),o);r.model.simKey='cur:'+m.name;
+ simAdd([r],[simMsg(m.name,r.stats,o)+'\n(hanya face model aktif yang dipakai, kotak dan bola aslinya diabaikan)'])}
 $('simbtn').onclick=()=>{$('simbox').hidden=false;simLabel()};
 $('simx').onclick=()=>$('simbox').hidden=true;
 $('simfile').onchange=e=>{simFiles=[...e.target.files];e.target.value='';$('simname').textContent=simFiles.map(f=>f.name).join(', ')};
